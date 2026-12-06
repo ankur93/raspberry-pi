@@ -8,6 +8,8 @@ OUTPUT_DIR = "/mnt/sleep-monitor/pi"
 LOG_DIR = "/mnt/sleep-monitor/logs"
 MOUNT_PATH = "/mnt/sleep-monitor"
 MOUNT_SOURCE = "/dev/sda1"
+STREAM_CONTROL_PATH = "/mnt/sleep-monitor/.dashboard/stream.enabled"
+STREAM_FRAME_PATH = "/mnt/sleep-monitor/.dashboard/live.jpg"
 
 RECORD_WIDTH = 1920
 RECORD_HEIGHT = 1080

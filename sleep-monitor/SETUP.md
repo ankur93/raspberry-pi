@@ -384,6 +384,7 @@ From the development computer, copy the application and service files:
 ```bash
 scp sleep_monitor.py build_timelapse.py config.py sleep-monitor.service \
   sleep-monitor-timelapse.service sleep-monitor-timelapse.timer \
+  pi_dashboard.py pi-dashboard.service pi-dashboard.env.example \
   ankur@ankur.local:/home/ankur/sleep-monitor/
 ```
 
@@ -435,3 +436,37 @@ arguments take precedence.
 If the HDD is unavailable, the application exits rather than writing to the
 SD card. The systemd service retries after a delay; reconnect the HDD and
 inspect the service with `sudo systemctl status sleep-monitor.service`.
+
+## 8. Install the LAN dashboard
+
+The dashboard exposes read-only metrics and HDD file browsing at
+`http://ankur.local:8080` for computers on the same LAN. It also provides a
+Start/Stop live preview backed by the monitor's existing low-resolution camera
+frames.
+
+Generate a password hash and create the Pi-only credential file:
+
+```bash
+python3 /home/ankur/sleep-monitor/pi_dashboard.py --generate-password-hash
+sudo install -m 600 /home/ankur/sleep-monitor/pi-dashboard.env.example \
+  /etc/pi-dashboard.env
+sudo nano /etc/pi-dashboard.env
+```
+
+Set `PI_DASHBOARD_USERNAME` and replace
+`PI_DASHBOARD_PASSWORD_HASH` with the generated hash. Install and enable the
+dashboard service:
+
+```bash
+sudo install -m 644 /home/ankur/sleep-monitor/pi-dashboard.service \
+  /etc/systemd/system/pi-dashboard.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now pi-dashboard.service
+sudo systemctl status pi-dashboard.service
+sudo journalctl -u pi-dashboard.service -f
+```
+
+The dashboard is intentionally LAN-only; do not forward port 8080 to the
+internet. Authentication uses plain HTTP, so use an SSH tunnel or Tailscale
+for access over an untrusted network. The dashboard cannot upload, delete, or
+write arbitrary files.

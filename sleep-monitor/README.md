@@ -21,9 +21,11 @@ Common hardware is documented in
   time-lapses
 - `sleep-monitor.service` — systemd service definition to install on the Pi
 - `sleep-monitor-timelapse.service` and `.timer` — six-hour batch scheduler
+- `pi_dashboard.py` — authenticated metrics, file browser, and live preview
+- `pi-dashboard.service` — LAN dashboard service definition
+- `pi-dashboard.env.example` — credential configuration template
 
-The program is designed to run locally without a VPN, web interface, or
-notification service.
+The monitor and dashboard are designed to run locally on the Pi and LAN.
 
 ## Copy the program to the Pi
 
@@ -34,7 +36,8 @@ files:
 ssh ankur@ankur.local 'mkdir -p /home/ankur/sleep-monitor'
 scp sleep_monitor.py build_timelapse.py \
   config.py sleep-monitor.service sleep-monitor-timelapse.service \
-  sleep-monitor-timelapse.timer \
+  sleep-monitor-timelapse.timer pi_dashboard.py pi-dashboard.service \
+  pi-dashboard.env.example \
   ankur@ankur.local:/home/ankur/sleep-monitor/
 ```
 
@@ -146,6 +149,51 @@ sudo systemctl start sleep-monitor-timelapse.service
 sudo systemctl stop sleep-monitor-timelapse.timer
 sudo systemctl disable sleep-monitor-timelapse.timer
 ```
+
+## Dashboard and remote file access
+
+The optional dashboard is available to computers on the same LAN at:
+
+```text
+http://ankur.local:8080
+```
+
+Use the Pi's local IP address instead if `.local` discovery is unavailable.
+The dashboard requires the configured username and password and provides:
+
+- CPU temperature, ARM clock speed, throttling status, load, memory, and HDD usage.
+- Sleep-monitor and time-lapse timer status.
+- Read-only browsing and downloading from `/mnt/sleep-monitor`.
+- Browser video playback through HTTP range requests.
+- An opt-in low-resolution MJPEG live preview.
+
+The live preview uses the existing camera frames from `sleep_monitor.py`; it
+does not start a second camera process. Motion detection, recording, and
+time-lapse capture continue while the preview is active.
+
+Create the Pi-only credential file:
+
+```bash
+sudo install -m 600 /home/ankur/sleep-monitor/pi-dashboard.env.example \
+  /etc/pi-dashboard.env
+python3 /home/ankur/sleep-monitor/pi_dashboard.py --generate-password-hash
+sudo nano /etc/pi-dashboard.env
+```
+
+Set `PI_DASHBOARD_USERNAME` and replace
+`PI_DASHBOARD_PASSWORD_HASH` with the generated hash. Then install and start
+the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now pi-dashboard.service
+sudo systemctl status pi-dashboard.service
+sudo journalctl -u pi-dashboard.service -f
+```
+
+The dashboard is LAN-only by configuration intent. Do not forward port 8080
+to the internet. Username/password authentication over plain HTTP is not
+encrypted, so use an SSH tunnel or Tailscale instead on an untrusted network.
 
 Before starting manually or troubleshooting, verify the HDD:
 

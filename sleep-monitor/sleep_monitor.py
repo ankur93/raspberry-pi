@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import logging
+import os
 import signal
 import subprocess
 import time
@@ -167,9 +168,12 @@ class SleepMonitor:
         self.motion_dir = self.output_dir / "motion"
         self.timelapse_dir = self.output_dir / "timelapse"
         self.logs_dir = Path(args.log_dir).expanduser()
+        self.stream_control_path = Path(args.stream_control_path).expanduser()
+        self.stream_frame_path = Path(args.stream_frame_path).expanduser()
         self.motion_dir.mkdir(parents=True, exist_ok=True)
         self.timelapse_dir.mkdir(parents=True, exist_ok=True)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
+        self.stream_frame_path.parent.mkdir(parents=True, exist_ok=True)
         self.last_cleanup_at = 0.0
 
         self.camera = Picamera2()
@@ -210,6 +214,7 @@ class SleepMonitor:
         try:
             while not self.stop_requested:
                 frame = self.camera.capture_array("lores")
+                self.publish_stream_frame(frame)
                 now = time.monotonic()
                 motion, ratio = self.motion_detector.update(frame)
 
@@ -242,6 +247,8 @@ class SleepMonitor:
             if self.is_recording:
                 self.stop_recording()
             self.camera.stop()
+            self.stream_control_path.unlink(missing_ok=True)
+            self.stream_frame_path.unlink(missing_ok=True)
             LOGGER.info("Camera stopped")
 
     @property
@@ -315,6 +322,25 @@ class SleepMonitor:
             LOGGER.warning("Could not write time-lapse frame %s", path)
             return
         LOGGER.info("Saved time-lapse frame %s", path)
+
+    def publish_stream_frame(self, frame: np.ndarray) -> None:
+        """Publish a low-resolution JPEG only while the dashboard requests it."""
+        if not self.stream_control_path.is_file():
+            self.stream_frame_path.unlink(missing_ok=True)
+            return
+
+        frame = np.squeeze(frame)
+        bgr_frame = cv2.cvtColor(frame, cv2.COLOR_YUV2BGR_I420)
+        success, encoded = cv2.imencode(
+            ".jpg", bgr_frame, [cv2.IMWRITE_JPEG_QUALITY, 75]
+        )
+        if not success:
+            LOGGER.warning("Could not encode live preview frame")
+            return
+
+        temporary_path = self.stream_frame_path.with_suffix(".tmp")
+        temporary_path.write_bytes(encoded.tobytes())
+        os.replace(temporary_path, self.stream_frame_path)
 
     def cleanup_old_files(self) -> None:
         """Delete recordings, photos, and logs older than the retention period."""
@@ -473,6 +499,16 @@ def parse_args() -> argparse.Namespace:
         choices=("DEBUG", "INFO", "WARNING", "ERROR"),
         help="Logging verbosity.",
     )
+    parser.add_argument(
+        "--stream-control-path",
+        default=argparse.SUPPRESS,
+        help="Path toggled by the dashboard to request a live preview.",
+    )
+    parser.add_argument(
+        "--stream-frame-path",
+        default=argparse.SUPPRESS,
+        help="Path for the latest live preview JPEG.",
+    )
     parsed = vars(parser.parse_args())
     config_path = Path(
         parsed.get("config") or DEFAULT_CONFIG_PATH
@@ -485,6 +521,20 @@ def parse_args() -> argparse.Namespace:
         ),
         "log_dir": config_value(
             parsed, config, "log_dir", "LOG_DIR", "/mnt/sleep-monitor/logs"
+        ),
+        "stream_control_path": config_value(
+            parsed,
+            config,
+            "stream_control_path",
+            "STREAM_CONTROL_PATH",
+            "/mnt/sleep-monitor/.dashboard/stream.enabled",
+        ),
+        "stream_frame_path": config_value(
+            parsed,
+            config,
+            "stream_frame_path",
+            "STREAM_FRAME_PATH",
+            "/mnt/sleep-monitor/.dashboard/live.jpg",
         ),
         "mount_path": config_value(
             parsed, config, "mount_path", "MOUNT_PATH", "/mnt/sleep-monitor"

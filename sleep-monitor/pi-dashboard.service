@@ -1,0 +1,29 @@
+[Unit]
+Description=Raspberry Pi monitor dashboard
+Wants=network-online.target sleep-monitor.service
+After=network-online.target sleep-monitor.service
+RequiresMountsFor=/mnt/sleep-monitor
+
+[Service]
+Type=simple
+User=ankur
+Group=ankur
+WorkingDirectory=/home/ankur/sleep-monitor
+EnvironmentFile=/etc/pi-dashboard.env
+ExecStartPre=/usr/bin/mkdir -p /mnt/sleep-monitor/.dashboard
+ExecStart=/usr/bin/python3 /home/ankur/sleep-monitor/pi_dashboard.py --root /mnt/sleep-monitor --control-path /mnt/sleep-monitor/.dashboard/stream.enabled --frame-path /mnt/sleep-monitor/.dashboard/live.jpg --bind 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ReadOnlyPaths=/mnt/sleep-monitor
+ReadWritePaths=/mnt/sleep-monitor/.dashboard
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
