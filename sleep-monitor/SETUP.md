@@ -7,9 +7,9 @@ verified. The sleep-monitor program supports movement recording, time-lapse
 capture, HDD-only storage protection, date-based filenames, seven-day
 retention, six-hour time-lapse batches, and an optional `config.py`.
 
-The systemd service definition is stored in the project and must be installed
-and enabled on the Pi. The commands below test the camera and document the
-Pi-side setup.
+The systemd service definitions are stored in the project and must be
+installed and enabled on the Pi. The commands below test the camera and
+document the Pi-side setup.
 
 The supplied printed guide is transcribed in
 [camera.md](../camera.md), including its hardware orientation diagrams and
@@ -118,7 +118,8 @@ sudo systemctl daemon-reload
 - Low-light performance has not yet been tested.
 - CPU temperature and throttling have not yet been recorded during a longer
   workload.
-- The systemd service still needs to be installed and enabled on the Pi.
+- The monitor, time-lapse timer, and dashboard services are installed and
+  enabled on the Pi.
 
 ## Hardware needed
 
@@ -372,7 +373,9 @@ hub.
 - [x] The HDD is mounted reliably.
 - [x] The HDD accepts test writes.
 - [ ] CPU temperature and throttling have been checked.
-- [ ] The systemd service has been enabled and verified after reboot.
+- [x] The monitor and time-lapse systemd services have been enabled and
+  verified after reboot.
+- [x] The LAN dashboard service is enabled and responding on port 8080.
 
 The first implementation is in `sleep_monitor.py`. See the project
 [README](README.md) for deployment, runtime, and time-lapse commands.

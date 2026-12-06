@@ -7,7 +7,6 @@ import argparse
 import base64
 import binascii
 import hashlib
-import html
 import json
 import mimetypes
 import os
@@ -176,8 +175,35 @@ def parse_temperature(output: str | None) -> float | None:
 def parse_clock_hz(output: str | None) -> int | None:
     if not output:
         return None
-    match = CLOCK_PATTERN.search(output)
+    match = re.search(r"=(\d+)", output) or CLOCK_PATTERN.search(output)
     return int(match.group(1)) if match else None
+
+
+def parse_throttling(output: str | None) -> str:
+    if not output:
+        return "unavailable"
+    match = re.search(r"=0x([0-9a-fA-F]+)", output)
+    if not match:
+        return output
+    value = int(match.group(1), 16)
+    current_flags = {
+        0x1: "undervoltage",
+        0x2: "frequency-capped",
+        0x4: "throttled",
+        0x8: "soft-temp-limit",
+    }
+    historical_flags = {
+        0x10000: "past-undervoltage",
+        0x20000: "past-frequency-cap",
+        0x40000: "past-throttling",
+        0x80000: "past-soft-temp-limit",
+    }
+    flags = [
+        label
+        for bit, label in {**current_flags, **historical_flags}.items()
+        if value & bit
+    ]
+    return f"{output} ({', '.join(flags) if flags else 'no flags'})"
 
 
 def service_status(name: str) -> str:
@@ -218,7 +244,7 @@ def collect_metrics(root: Path) -> dict[str, object]:
             else None
         ),
         "arm_clock_error": None if clock_output else "unavailable",
-        "throttling": run_command(["vcgencmd", "get_throttled"]) or "unavailable",
+        "throttling": parse_throttling(run_command(["vcgencmd", "get_throttled"])),
         "load_1m": load_1m,
         "memory_total_bytes": memory_total,
         "memory_used_bytes": memory_used,
