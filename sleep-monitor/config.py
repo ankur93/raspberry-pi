@@ -4,7 +4,8 @@ Command-line arguments override these values. If this file is absent, or a
 setting is omitted, sleep_monitor.py uses its built-in default.
 """
 
-OUTPUT_DIR = "/mnt/sleep-monitor"
+OUTPUT_DIR = "/mnt/sleep-monitor/pi"
+LOG_DIR = "/mnt/sleep-monitor/logs"
 MOUNT_PATH = "/mnt/sleep-monitor"
 MOUNT_SOURCE = "/dev/sda1"
 

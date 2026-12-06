@@ -1,0 +1,12 @@
+[Unit]
+Description=Build the previous six-hour sleep monitor time-lapse
+After=local-fs.target
+RequiresMountsFor=/mnt/sleep-monitor
+
+[Service]
+Type=oneshot
+User=ankur
+Group=ankur
+WorkingDirectory=/home/ankur/sleep-monitor
+ExecStartPre=/usr/bin/mountpoint -q /mnt/sleep-monitor
+ExecStart=/usr/bin/python3 /home/ankur/sleep-monitor/build_timelapse.py --batch --frames-root /mnt/sleep-monitor/pi/timelapse --video-dir /mnt/sleep-monitor/pi/timelapse/videos --window-hours 6 --delete-frames

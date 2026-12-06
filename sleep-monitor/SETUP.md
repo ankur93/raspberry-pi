@@ -5,7 +5,7 @@
 The Raspberry Pi, camera, Python camera API, and HDD have been set up and
 verified. The sleep-monitor program supports movement recording, time-lapse
 capture, HDD-only storage protection, date-based filenames, seven-day
-retention, and an optional `config.py`.
+retention, six-hour time-lapse batches, and an optional `config.py`.
 
 The systemd service definition is stored in the project and must be installed
 and enabled on the Pi. The commands below test the camera and document the
@@ -94,8 +94,9 @@ The mount was verified as read/write with `uid=1000,gid=1000`. The following
 directories were created:
 
 ```text
-/mnt/sleep-monitor/motion
-/mnt/sleep-monitor/timelapse
+/mnt/sleep-monitor/pi/motion
+/mnt/sleep-monitor/pi/timelapse
+/mnt/sleep-monitor/logs
 ```
 
 A write-and-delete test completed successfully. The persistent `/etc/fstab`
@@ -283,9 +284,9 @@ df -h /mnt/sleep-monitor
 Test that the current user can write to it:
 
 ```bash
-mkdir -p /mnt/sleep-monitor/{motion,timelapse}
-touch /mnt/sleep-monitor/motion/.write-test
-rm /mnt/sleep-monitor/motion/.write-test
+mkdir -p /mnt/sleep-monitor/pi/{motion,timelapse} /mnt/sleep-monitor/logs
+touch /mnt/sleep-monitor/pi/motion/.write-test
+rm /mnt/sleep-monitor/pi/motion/.write-test
 ```
 
 For exFAT, the `uid`, `gid`, and `umask` mount options provide ownership and
@@ -376,12 +377,13 @@ hub.
 The first implementation is in `sleep_monitor.py`. See the project
 [README](README.md) for deployment, runtime, and time-lapse commands.
 
-## 7. Deploy and enable the 24/7 monitor
+## 7. Deploy and enable the 24/7 monitor and time-lapse timer
 
 From the development computer, copy the application and service files:
 
 ```bash
 scp sleep_monitor.py build_timelapse.py config.py sleep-monitor.service \
+  sleep-monitor-timelapse.service sleep-monitor-timelapse.timer \
   ankur@ankur.local:/home/ankur/sleep-monitor/
 ```
 
@@ -397,8 +399,13 @@ The mount source should be `/dev/sda1`. Install and start the service:
 ```bash
 sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor.service \
   /etc/systemd/system/sleep-monitor.service
+sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor-timelapse.service \
+  /etc/systemd/system/sleep-monitor-timelapse.service
+sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor-timelapse.timer \
+  /etc/systemd/system/sleep-monitor-timelapse.timer
 sudo systemctl daemon-reload
-sudo systemctl enable --now sleep-monitor.service
+sudo systemctl enable --now sleep-monitor.service \
+  sleep-monitor-timelapse.timer
 ```
 
 Check startup and runtime logs:
@@ -406,6 +413,8 @@ Check startup and runtime logs:
 ```bash
 sudo systemctl status sleep-monitor.service
 sudo journalctl -u sleep-monitor.service -f
+systemctl list-timers sleep-monitor-timelapse.timer
+sudo journalctl -u sleep-monitor-timelapse.service -n 50 --no-pager
 ```
 
 The application log files are written to the HDD:
@@ -414,9 +423,12 @@ The application log files are written to the HDD:
 /mnt/sleep-monitor/logs/sleep-monitor-YYYY-MM-DD.log
 ```
 
-Motion videos and time-lapse photos use local-time filenames in the format
-`YYYY-MM-DD_HH-MM-SS`. Media and application logs older than seven days are
-removed automatically. The retention period and camera settings can be
+Motion videos and time-lapse frames are stored under
+`/mnt/sleep-monitor/pi/`. The timer runs at 00:00, 06:00, 12:00, and 18:00,
+selects the preceding completed six-hour window, writes videos under
+`/mnt/sleep-monitor/pi/timelapse/videos/`, and removes the source JPEGs only
+after successful generation. Media and application logs older than seven days
+are removed automatically. The retention period and camera settings can be
 changed in `/home/ankur/sleep-monitor/config.py`, while explicit command-line
 arguments take precedence.
 

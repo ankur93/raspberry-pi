@@ -11,7 +11,7 @@ Group=ankur
 WorkingDirectory=/home/ankur/sleep-monitor
 Environment=PYTHONUNBUFFERED=1
 ExecStartPre=/usr/bin/mountpoint -q /mnt/sleep-monitor
-ExecStart=/usr/bin/python3 /home/ankur/sleep-monitor/sleep_monitor.py --config /home/ankur/sleep-monitor/config.py --output-dir /mnt/sleep-monitor --retention-days 7
+ExecStart=/usr/bin/python3 /home/ankur/sleep-monitor/sleep_monitor.py --config /home/ankur/sleep-monitor/config.py --output-dir /mnt/sleep-monitor/pi --log-dir /mnt/sleep-monitor/logs --retention-days 7
 Restart=on-failure
 RestartSec=15
 KillSignal=SIGINT

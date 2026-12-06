@@ -17,9 +17,10 @@ Common hardware is documented in
 - `sleep_monitor.py` — movement detection, motion recording, and time-lapse
   frame capture
 - `config.py` — optional Pi-specific settings
-- `build_timelapse.py` — converts a directory of JPEG frames into an MP4
-  time-lapse
+- `build_timelapse.py` — converts JPEG frames into manual or six-hour MP4
+  time-lapses
 - `sleep-monitor.service` — systemd service definition to install on the Pi
+- `sleep-monitor-timelapse.service` and `.timer` — six-hour batch scheduler
 
 The program is designed to run locally without a VPN, web interface, or
 notification service.
@@ -32,7 +33,8 @@ files:
 ```bash
 ssh ankur@ankur.local 'mkdir -p /home/ankur/sleep-monitor'
 scp sleep_monitor.py build_timelapse.py \
-  config.py sleep-monitor.service \
+  config.py sleep-monitor.service sleep-monitor-timelapse.service \
+  sleep-monitor-timelapse.timer \
   ankur@ankur.local:/home/ankur/sleep-monitor/
 ```
 
@@ -46,7 +48,8 @@ scp sleep_monitor.py build_timelapse.py \
 
 If `config.py` or an individual setting is absent, the built-in value is used.
 The supplied configuration expects the Seagate HDD at `/dev/sda1`, mounted at
-`/mnt/sleep-monitor`.
+`/mnt/sleep-monitor`. Media is stored under `/mnt/sleep-monitor/pi`, while
+application logs remain under `/mnt/sleep-monitor/logs`.
 
 ## Run the monitor manually
 
@@ -55,7 +58,8 @@ For a foreground test on the Pi:
 ```bash
 python3 /home/ankur/sleep-monitor/sleep_monitor.py \
   --config /home/ankur/sleep-monitor/config.py \
-  --output-dir /mnt/sleep-monitor \
+  --output-dir /mnt/sleep-monitor/pi \
+  --log-dir /mnt/sleep-monitor/logs \
   --timelapse-interval 30
 ```
 
@@ -74,13 +78,13 @@ Press `Ctrl+C` to stop the monitor cleanly.
 Motion clips are stored under:
 
 ```text
-/mnt/sleep-monitor/motion
+/mnt/sleep-monitor/pi/motion
 ```
 
 Time-lapse frames are stored by date under:
 
 ```text
-/mnt/sleep-monitor/timelapse/YYYY-MM-DD
+/mnt/sleep-monitor/pi/timelapse/YYYY-MM-DD
 ```
 
 Logs are stored under:
@@ -105,13 +109,19 @@ Copy the project files to the Pi, then install the service on the Pi:
 
 ```bash
 scp sleep_monitor.py build_timelapse.py config.py sleep-monitor.service \
+  sleep-monitor-timelapse.service sleep-monitor-timelapse.timer \
   ankur@ankur.local:/home/ankur/sleep-monitor/
 
 ssh ankur@ankur.local \
   'sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor.service \
   /etc/systemd/system/sleep-monitor.service && \
+  sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor-timelapse.service \
+  /etc/systemd/system/sleep-monitor-timelapse.service && \
+  sudo install -m 644 /home/ankur/sleep-monitor/sleep-monitor-timelapse.timer \
+  /etc/systemd/system/sleep-monitor-timelapse.timer && \
   sudo systemctl daemon-reload && \
-  sudo systemctl enable --now sleep-monitor.service'
+  sudo systemctl enable --now sleep-monitor.service \
+  sleep-monitor-timelapse.timer'
 ```
 
 Check the service:
@@ -119,6 +129,8 @@ Check the service:
 ```bash
 sudo systemctl status sleep-monitor.service
 sudo journalctl -u sleep-monitor.service -f
+systemctl list-timers sleep-monitor-timelapse.timer
+sudo journalctl -u sleep-monitor-timelapse.service -n 50 --no-pager
 ```
 
 The service waits for the HDD mount, restarts after unexpected failures, and
@@ -130,6 +142,9 @@ Common operations:
 sudo systemctl restart sleep-monitor.service
 sudo systemctl stop sleep-monitor.service
 sudo systemctl disable sleep-monitor.service
+sudo systemctl start sleep-monitor-timelapse.service
+sudo systemctl stop sleep-monitor-timelapse.timer
+sudo systemctl disable sleep-monitor-timelapse.timer
 ```
 
 Before starting manually or troubleshooting, verify the HDD:
@@ -139,16 +154,23 @@ findmnt /mnt/sleep-monitor
 df -h /mnt/sleep-monitor
 ```
 
-## Build a time-lapse video
+## Build a six-hour time-lapse video
 
-After frames have been captured, run this on the Pi:
+The timer runs at 00:00, 06:00, 12:00, and 18:00. Each run selects the
+previous completed local-time six-hour window, writes an MP4 under
+`/mnt/sleep-monitor/pi/timelapse/videos/`, and deletes only the source JPEGs
+after FFmpeg succeeds:
+
+```bash
+sudo systemctl start sleep-monitor-timelapse.service
+```
+
+To build a specific directory manually without deleting frames:
 
 ```bash
 python3 /home/ankur/sleep-monitor/build_timelapse.py \
-  /mnt/sleep-monitor/timelapse/YYYY-MM-DD
+  /mnt/sleep-monitor/pi/timelapse/YYYY-MM-DD
 ```
-
-The resulting MP4 is written beside that date's frame directory.
 
 ## First application test
 
@@ -156,8 +178,8 @@ Run the monitor in a lit room and move an object in front of the camera. Watch
 the log for a motion clip, then inspect the output:
 
 ```bash
-ls -lh /mnt/sleep-monitor/motion
-find /mnt/sleep-monitor/timelapse -type f -name '*.jpg'
+ls -lh /mnt/sleep-monitor/pi/motion
+find /mnt/sleep-monitor/pi/timelapse -type f -name '*.jpg'
 ```
 
 The initial motion threshold is configurable. If the monitor is too sensitive,

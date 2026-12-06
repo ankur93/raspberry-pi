@@ -166,7 +166,7 @@ class SleepMonitor:
         self.output_dir = Path(args.output_dir).expanduser()
         self.motion_dir = self.output_dir / "motion"
         self.timelapse_dir = self.output_dir / "timelapse"
-        self.logs_dir = self.output_dir / "logs"
+        self.logs_dir = Path(args.log_dir).expanduser()
         self.motion_dir.mkdir(parents=True, exist_ok=True)
         self.timelapse_dir.mkdir(parents=True, exist_ok=True)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
@@ -357,6 +357,11 @@ def parse_args() -> argparse.Namespace:
         help="Storage root for motion and time-lapse data.",
     )
     parser.add_argument(
+        "--log-dir",
+        default=argparse.SUPPRESS,
+        help="Directory for date-stamped application logs.",
+    )
+    parser.add_argument(
         "--mount-path",
         default=argparse.SUPPRESS,
         help="Path that must be mounted before recording starts.",
@@ -476,7 +481,10 @@ def parse_args() -> argparse.Namespace:
 
     values = {
         "output_dir": config_value(
-            parsed, config, "output_dir", "OUTPUT_DIR", "/mnt/sleep-monitor"
+            parsed, config, "output_dir", "OUTPUT_DIR", "/mnt/sleep-monitor/pi"
+        ),
+        "log_dir": config_value(
+            parsed, config, "log_dir", "LOG_DIR", "/mnt/sleep-monitor/logs"
         ),
         "mount_path": config_value(
             parsed, config, "mount_path", "MOUNT_PATH", "/mnt/sleep-monitor"
@@ -525,7 +533,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     verify_storage_mount(Path(args.mount_path), args.mount_source)
-    configure_logging(Path(args.output_dir), args.log_level)
+    configure_logging(Path(args.log_dir), args.log_level)
     LOGGER.info("Using configuration file %s", args.config)
     monitor = SleepMonitor(args)
     signal.signal(signal.SIGINT, monitor.request_stop)

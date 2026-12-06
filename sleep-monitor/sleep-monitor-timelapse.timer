@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the six-hour sleep monitor time-lapse
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:00:00
+Persistent=true
+Unit=sleep-monitor-timelapse.service
+
+[Install]
+WantedBy=timers.target
