@@ -54,6 +54,20 @@ The supplied configuration expects the Seagate HDD at `/dev/sda1`, mounted at
 `/mnt/sleep-monitor`. Media is stored under `/mnt/sleep-monitor/pi`, while
 application logs remain under `/mnt/sleep-monitor/logs`.
 
+The relevant path settings are:
+
+```python
+OUTPUT_DIR = "/mnt/sleep-monitor/pi"
+LOG_DIR = "/mnt/sleep-monitor/logs"
+MOUNT_PATH = "/mnt/sleep-monitor"
+MOUNT_SOURCE = "/dev/sda1"
+STREAM_CONTROL_PATH = "/mnt/sleep-monitor/.dashboard/stream.enabled"
+STREAM_FRAME_PATH = "/mnt/sleep-monitor/.dashboard/live.jpg"
+```
+
+The `.dashboard` directory contains internal live-preview state and is hidden
+from the dashboard's file browser.
+
 ## Run the monitor manually
 
 For a foreground test on the Pi:
@@ -171,6 +185,10 @@ The live preview uses the existing camera frames from `sleep_monitor.py`; it
 does not start a second camera process. Motion detection, recording, and
 time-lapse capture continue while the preview is active.
 
+The throttling value includes both current and historical flags. A value with
+only `past-` flags means the Pi experienced an earlier power or thermal event,
+not that it is throttling at the moment.
+
 Create the Pi-only credential file:
 
 ```bash
@@ -284,7 +302,6 @@ and memory.
 - Tailscale or WireGuard for private remote access.
 - PIR motion sensor to improve movement detection in darkness.
 - Configurable recording schedule, such as nighttime-only monitoring.
-- Web interface for status and clip browsing.
 - Notifications when movement is detected.
 - Automatic daily time-lapse assembly.
 

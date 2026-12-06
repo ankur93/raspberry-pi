@@ -118,6 +118,8 @@ sudo systemctl daemon-reload
 - Low-light performance has not yet been tested.
 - CPU temperature and throttling have not yet been recorded during a longer
   workload.
+- The dashboard provides current CPU metrics; historical hardware metrics are
+  not currently stored as a time series.
 - The monitor, time-lapse timer, and dashboard services are installed and
   enabled on the Pi.
 
