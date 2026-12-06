@@ -1,0 +1,21 @@
+[Unit]
+Description=Raspberry Pi sleep monitor
+Wants=network-online.target
+After=network-online.target local-fs.target
+RequiresMountsFor=/mnt/sleep-monitor
+
+[Service]
+Type=simple
+User=ankur
+Group=ankur
+WorkingDirectory=/home/ankur/sleep-monitor
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/mountpoint -q /mnt/sleep-monitor
+ExecStart=/usr/bin/python3 /home/ankur/sleep-monitor/sleep_monitor.py --config /home/ankur/sleep-monitor/config.py --output-dir /mnt/sleep-monitor --retention-days 7
+Restart=on-failure
+RestartSec=15
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
