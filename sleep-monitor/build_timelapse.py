@@ -134,7 +134,7 @@ def escaped_concat_path(path: Path) -> str:
 
 def create_batch_video(frames: list[Path], output: Path, fps: int) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    temporary_output = output.with_name(f".{output.name}.tmp")
+    temporary_output = output.with_name(f".{output.stem}.tmp.mp4")
     concat_file_path: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -163,8 +163,6 @@ def create_batch_video(frames: list[Path], output: Path, fps: int) -> None:
             "0",
             "-i",
             concat_file_path,
-            "-vsync",
-            "vfr",
             "-r",
             str(fps),
             "-c:v",

@@ -116,12 +116,12 @@ def verify_storage_mount(mount_path: Path, expected_source: str | None) -> None:
         )
 
 
-def configure_logging(output_dir: Path, log_level: str) -> None:
+def configure_logging(log_dir: Path, log_level: str) -> None:
     """Configure console logging plus date-stamped logs on the HDD."""
     log_format = "%(asctime)s %(levelname)s %(message)s"
     formatter = logging.Formatter(log_format)
     logging.basicConfig(level=getattr(logging, log_level), format=log_format)
-    file_handler = DateFileHandler(output_dir / "logs")
+    file_handler = DateFileHandler(log_dir)
     file_handler.setLevel(getattr(logging, log_level))
     file_handler.setFormatter(formatter)
     logging.getLogger().addHandler(file_handler)
