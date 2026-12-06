@@ -109,10 +109,10 @@ def verify_storage_mount(mount_path: Path, expected_source: str | None) -> None:
     if result.returncode != 0:
         raise RuntimeError(f"Storage mount is unavailable: {mount_path}")
 
-    source = result.stdout.strip()
-    if expected_source and source != expected_source:
+    sources = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if expected_source and expected_source not in sources:
         raise RuntimeError(
-            f"Storage mount {mount_path} is {source!r}, expected {expected_source!r}"
+            f"Storage mount {mount_path} is {sources!r}, expected {expected_source!r}"
         )
 
 
